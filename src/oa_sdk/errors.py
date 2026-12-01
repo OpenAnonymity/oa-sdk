@@ -39,7 +39,7 @@ class TicketFormatError(TicketError):
 
 
 class BlindSignatureUnavailableError(TicketError):
-    """privacypass-py or blind-signature dependencies unavailable."""
+    """The local ticket-code runtime is unavailable."""
 
 
 class BackendError(OAError):

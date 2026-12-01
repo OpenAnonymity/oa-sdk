@@ -41,7 +41,7 @@ Acceptance:
 - End-to-end: load tickets -> request key -> structured `KeyLease` response.
 
 ### Phase 4: Ticket Issuance (Blind Signature)
-- Integrate `privacypass-py` as optional dependency.
+- Use the bundled public Privacy Pass client for optional ticket-code redemption.
 - Implement public-key fetch + blinding + `/api/alpha-register` + finalize.
 - Output finalized tickets compatible with store.
 

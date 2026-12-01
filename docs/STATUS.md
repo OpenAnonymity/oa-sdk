@@ -313,7 +313,7 @@ Tests:
 
 Remaining Risks / Follow-ups:
 1. README onboarding is now clearer, but live E2E for the ticket-code redemption path was not re-run in this pass.
-2. Ticket-code redemption still requires the optional blind-signature dependency (`pip install -e '.[blind-signatures]'`), which is documented but not part of the base install.
+2. Ticket-code redemption still requires the optional blind-signature dependency (see the current README for installation), which is documented but not part of the base install.
 
 ## 2026-03-15 - Milestone 11 (Before)
 Planned:
@@ -453,3 +453,31 @@ Tests:
 
 Remaining Risks / Follow-ups:
 1. The repository now states AGPL in both `LICENSE` and package metadata, but downstream packaging/publication workflows may also need classifier or README updates if stricter ecosystem labeling is desired later.
+
+## 2026-12-01 — Public SDK ticket client
+
+Replaced the proposed private-wheel installer with OA Chat's public Privacy Pass
+client. The SDK wheel and source distribution include the JavaScript, its
+license notices and a local Node entry point. The legacy blind-signatures extra
+remains available without a dependency on privacypass-py.
+
+Verification on CPython 3.11 with Node 24:
+
+- `python -m pytest -m 'not e2e_live' -ra` passed 42 tests with one live test
+  deselected, including missing-runtime and incomplete-response checks.
+- Built an sdist, built a wheel from it, and installed the wheel with the
+  blind-signatures extra in an empty virtual environment. Checked that the
+  wheel contained the public files, notices and no native binding dependency.
+- Exercised `add_tickets` through the installed SDK with a mocked HTTP transport
+  and an independent OA issuer using disposable keys. The client had only
+  Node on PATH and no private binding installed. Three out-of-order responses
+  produced three saved tickets that the independent origin accepted.
+- Live staging passed December 1, 2026 at 21:53 UTC. Staging requires
+  `expected_key_id` when submitting the blinded batch. The SDK now sends
+  the SHA-256 of the decoded issuer public key used for that batch.
+- Built a new wheel from its source distribution and installed it in the
+  isolated client environment. A staging invitation granted one ticket.
+  The SDK saved the ticket, exchanged it for an access key through the staging
+  org, and reloaded the wallet with zero active tickets and one archived as
+  consumed. The test made no inference calls. The offline suite passed 43
+  tests with one live test deselected. Publication remains pending.

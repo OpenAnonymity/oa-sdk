@@ -1,7 +1,12 @@
 from __future__ import annotations
 
+import base64
+import hashlib
+import json
+import subprocess
 from datetime import datetime, timezone
-from typing import Dict, List, Optional, Tuple
+from pathlib import Path
+from typing import List, Optional, Tuple
 
 from ..config import OAConfig
 from ..errors import BlindSignatureUnavailableError, OAProtocolError
@@ -9,74 +14,60 @@ from ..models import Ticket, TicketRedeemResult
 from ..retry_policy import endpoint_retry_allowed
 from ..transport import HTTPTransport, ensure_success
 
-DEFAULT_CHALLENGE_ISSUER = (
-    "if you found this, email hi@openanonymity.ai with code OA-BLIND-2026 -- we need you :D"
-)
+_TICKET_HELPER = Path(__file__).with_name("js") / "tickets.mjs"
+
+
+def _run_ticket_helper(operation: str, **parameters: object) -> str:
+    try:
+        result = subprocess.run(
+            ["node", str(_TICKET_HELPER)],
+            input=json.dumps({"operation": operation, **parameters}),
+            text=True,
+            capture_output=True,
+        )
+    except FileNotFoundError as exc:
+        raise BlindSignatureUnavailableError(
+            "Ticket-code redemption requires Node.js on PATH."
+        ) from exc
+    if result.returncode == 2:
+        raise BlindSignatureUnavailableError(
+            "Ticket-code redemption requires Node.js with Web Crypto enabled."
+        )
+    if result.returncode:
+        raise OAProtocolError(f"Unable to {operation} tickets using the bundled Privacy Pass client.")
+    return result.stdout
 
 
 class PrivacyPassTokenClient:
-    def __init__(self) -> None:
-        try:
-            import privacypass_py as pp  # type: ignore
-        except ImportError as exc:  # pragma: no cover - depends on local install
-            raise BlindSignatureUnavailableError(
-                "privacypass-py is required for ticket issuance. Install with extras: "
-                "pip install oa-sdk[blind-signatures]"
-            ) from exc
-
-        self._pp = pp
-        self._client = pp.TokenClient()
-
     def create_blinded_requests(
-        self,
-        *,
-        public_key: str,
-        count: int,
-    ) -> Tuple[List[Tuple[int, str]], Dict[int, str]]:
+        self, *, public_key: str, count: int
+    ) -> tuple[list[tuple[int, str]], dict[int, dict[str, object]]]:
         if count <= 0:
             raise ValueError("count must be positive")
-
-        challenge = self._pp.TokenChallenge.create(
-            issuer_name=DEFAULT_CHALLENGE_ISSUER,
-            origin_info=[],
-            redemption_context=None,
-        )
-
-        blinded: List[Tuple[int, str]] = []
-        state_ids: Dict[int, str] = {}
-
-        for index in range(count):
-            request_b64, state_id = self._client.create_token_request(public_key, challenge)
-            blinded.append((index, request_b64))
-            state_ids[index] = state_id
-
-        return blinded, state_ids
+        requests = []
+        states = {}
+        output = _run_ticket_helper("blind", publicKey=public_key, count=count)
+        batch: list[tuple[str, dict[str, object]]] = json.loads(output)
+        for index, (request, state) in enumerate(batch):
+            requests.append((index, request))
+            states[index] = state
+        return requests, states
 
     def finalize_signed_responses(
-        self,
-        *,
-        signed_responses: List[Tuple[int, str]],
-        state_ids: Dict[int, str],
-    ) -> List[Ticket]:
-        response_by_index = {index: value for index, value in signed_responses}
-        created_at = datetime.now(timezone.utc).isoformat()
-
-        tickets: List[Ticket] = []
-        for index in sorted(state_ids):
-            state_id = state_ids[index]
-            signed = response_by_index.get(index)
-            if signed is None:
+        self, *, signed_responses: list[tuple[int, str]], state_ids: dict[int, dict[str, object]]
+    ) -> list[Ticket]:
+        responses = dict(signed_responses)
+        pairs = []
+        for index, state in sorted(state_ids.items()):
+            if index not in responses:
                 raise OAProtocolError(f"Missing signed response for ticket index {index}")
-
-            token = self._client.finalize_token(signed, state_id)
-            tickets.append(
-                Ticket(
-                    finalized_ticket=token,
-                    signed_response=signed,
-                    created_at=created_at,
-                )
-            )
-        return tickets
+            pairs.append((responses[index], state))
+        tokens: list[str] = json.loads(_run_ticket_helper("finalize", pairs=pairs))
+        created_at = datetime.now(timezone.utc).isoformat()
+        return [
+            Ticket(finalized_ticket=token, signed_response=response, created_at=created_at)
+            for token, (response, _) in zip(tokens, pairs, strict=True)
+        ]
 
 
 class TicketIssuerService:
@@ -125,6 +116,9 @@ class TicketIssuerService:
             json_body={
                 "credential": credential,
                 "blinded_requests": blinded_requests,
+                "expected_key_id": hashlib.sha256(
+                    base64.urlsafe_b64decode(public_key + "=" * (-len(public_key) % 4))
+                ).hexdigest(),
             },
             allow_retry=endpoint_retry_allowed("alpha_register"),
             context="alpha register",

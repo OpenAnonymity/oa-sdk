@@ -17,9 +17,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-blind-signatures = [
-  "privacypass-py"
-]
+# Compatibility for existing install commands. The JS client ships in the SDK.
+blind-signatures = []
 gemini-live = [
   "google-genai>=1.0.0"
 ]
@@ -42,6 +41,9 @@ package-dir = {"" = "src"}
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"oa_sdk.tickets" = ["js/*.mjs", "js/package.json", "js/services/*.js", "js/vendor/privacypass-ts/*.js", "js/licenses/*.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

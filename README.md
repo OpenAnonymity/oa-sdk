@@ -18,11 +18,14 @@ Public API is intentionally simple:
 pip install -e .
 ```
 
-Optional blind-signature support:
+### Optional blind-signature support
 
-```bash
-pip install -e '.[blind-signatures]'
-```
+The SDK includes OA Chat's public ticket client. For ticket-code redemption,
+install a supported Node.js release with Web Crypto enabled and make sure
+`node` is on PATH. Then install the SDK from this checkout with
+`python -m pip install .`. The older `.[blind-signatures]` extra also works.
+The SDK invokes Node locally for blinding and finalization. Using tickets you
+already have requires only the base Python installation.
 
 Optional Gemini Live support:
 
@@ -64,11 +67,7 @@ oa-sdk request-unlinkable-key tickets.json --count 1
 
 ### 2. You have a redeemable ticket code
 
-Install blind-signature support first:
-
-```bash
-pip install -e '.[blind-signatures]'
-```
+Install [blind-signature support](#optional-blind-signature-support) first.
 
 Then redeem the code into a local ticket store and request a key:
 

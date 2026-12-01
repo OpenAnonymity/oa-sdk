@@ -141,3 +141,11 @@ Decision:
 Why:
 - The baseline comparison is the bare `request_key.py` script, which succeeds because it is task-shaped and obvious.
 - The SDK already has the necessary simple surface (`oa.request_unlinkable_key`, `oa.add_tickets`), so the remaining usability risk is discovery, not missing functionality.
+
+## 2026-12-01 — Bundle the public OA Chat ticket client
+
+The SDK packages the OA Chat JavaScript provider and its pinned library with
+their notices. Node runs locally when issuing tickets. Blinding state crosses
+the Python/Node boundary through process pipes and stays on the client. Python
+retains ownership of transport, ticket ordering and storage. The original
+blind-signatures extra remains a compatibility alias with no index dependency.

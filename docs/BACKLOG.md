@@ -15,7 +15,7 @@
 - [ ] Add full async parity for end-to-end request_key + inference workflow.
 
 ## P1
-- [x] Blind-signature ticket issuance via `privacypass-py`.
+- [x] Blind-signature ticket issuance via the bundled OA Chat client.
 - [ ] Async API parity for all sync functions and services.
 - [x] Improved retry policy by endpoint idempotency class.
 - [x] Add concrete provider-direct target for at least one non-OpenAI provider (Gemini).
